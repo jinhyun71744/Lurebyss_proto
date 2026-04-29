@@ -83,6 +83,7 @@ const Lure = {
       return {
         name: "Unknown",
         color: "#7ec8ff",
+        icon: null, // 또는 기본 이미지 경로
         swapsLeft: this.swapsLeft,
         maxSwaps: this.maxSwaps,
       };
@@ -90,6 +91,7 @@ const Lure = {
     return {
       name: this.current.name,
       color: this.current.color,
+      icon: this.current.icon, // 루어 데이터에 정의된 아이콘 경로 추가
       swapsLeft: this.swapsLeft,
       maxSwaps: this.maxSwaps,
     };

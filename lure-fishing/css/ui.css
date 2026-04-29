@@ -38,7 +38,7 @@ body {
 
 .hud-lure {
   position: absolute;
-  top: 12px;
+  bottom: 12px;
   left: 12px;
   display: flex;
   align-items: center;
@@ -49,12 +49,12 @@ body {
   border-radius: 8px;
   font-size: 13px;
 }
-
+/* CSS 수정 */
 .hud-lure__swatch {
-  width: 18px;
-  height: 18px;
+  width: 24px; /* 이미지 크기에 맞게 조절 */
+  height: 24px;
+  object-fit: contain; /* 이미지가 찌그러지지 않게 설정 */
   border-radius: 4px;
-  background: #7ec8ff;
 }
 
 .hud-lure__name {

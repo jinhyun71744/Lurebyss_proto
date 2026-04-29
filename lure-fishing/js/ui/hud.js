@@ -24,7 +24,7 @@ const Hud = {
     const lure = document.createElement("div");
     lure.className = "hud-lure";
 
-    const lureSwatch = document.createElement("span");
+    const lureSwatch = document.createElement("img"); // span 대신 img 사용 가능
     lureSwatch.className = "hud-lure__swatch";
 
     const lureName = document.createElement("span");
@@ -71,11 +71,17 @@ const Hud = {
     this.setDetection(0);
   },
 
-  setLure({ name, color, swapsLeft, maxSwaps }) {
+  setLure({ name, color, swapsLeft, maxSwaps, icon }) {
     if (!this.initialized) {
       return;
     }
     this.elements.lureName.textContent = name || "Unknown";
+
+    if (icon) {
+      this.elements.lureSwatch.src = icon;
+      this.elements.lureSwatch.style.display = "block";
+    }
+
     this.elements.lureSwatch.style.backgroundColor = color || "#7ec8ff";
     if (typeof swapsLeft === "number" && typeof maxSwaps === "number") {
       this.elements.lureSwaps.textContent = `${swapsLeft}/${maxSwaps}`;
