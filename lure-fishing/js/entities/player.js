@@ -16,7 +16,35 @@ const PLAYER_CONFIG = {
   fastFallGravity: 1.6,
   fastFallMax: 1.35,
   maxFallSpeed: MAX_FALL_SPEED,
+  dashSpeed: 560,
+  dashDuration: 0.16,
+  dashCooldown: 0.35,
+  noGravityAccel: 2000,
+  noGravityMaxSpeed: 230,
+  noGravityFriction: 1800,
+  movePenaltyInterval: 0.25,
 };
+
+function applyAxisMovement(value, dir, accel, maxSpeed, friction, dt) {
+  if (dir !== 0) {
+    value += dir * accel * dt;
+  } else if (value !== 0) {
+    const drag = friction * dt;
+    if (value > 0) {
+      value = Math.max(0, value - drag);
+    } else {
+      value = Math.min(0, value + drag);
+    }
+  }
+
+  if (value > maxSpeed) {
+    return maxSpeed;
+  }
+  if (value < -maxSpeed) {
+    return -maxSpeed;
+  }
+  return value;
+}
 
 function createPlayer(x, y) {
   return {
@@ -32,13 +60,88 @@ function createPlayer(x, y) {
     jumpBufferTimer: 0,
     jumpHoldTime: 0,
     isJumping: false,
+    jumpCount: 0,
+    dashTimer: 0,
+    dashCooldown: 0,
+    movePenaltyTimer: 0,
+    wasFalling: false,
+    onJump() {},
+    onFall() {},
+    onDoubleJump() {},
+    onDash() {},
+    onMove() {},
     enterAirState() {},
     enterGroundState() {},
   };
 }
 
-function updatePlayer(player, dt, solids) {
+function updatePlayer(player, dt, solids, abilities = {}) {
   const wasOnGround = player.onGround;
+  const allowDoubleJump = Boolean(abilities.doubleJump);
+  const allowDash = Boolean(abilities.dash);
+  const noGravity = Boolean(abilities.noGravity);
+
+  if (noGravity) {
+    const left = Input.isDown("left");
+    const right = Input.isDown("right");
+    const up = Input.isDown("jump");
+    const down = Input.isDown("down");
+    let moveX = 0;
+    let moveY = 0;
+    if (left && !right) {
+      moveX = -1;
+    } else if (right && !left) {
+      moveX = 1;
+    }
+    if (up && !down) {
+      moveY = -1;
+    } else if (down && !up) {
+      moveY = 1;
+    }
+
+    player.vx = applyAxisMovement(
+      player.vx,
+      moveX,
+      PLAYER_CONFIG.noGravityAccel,
+      PLAYER_CONFIG.noGravityMaxSpeed,
+      PLAYER_CONFIG.noGravityFriction,
+      dt,
+    );
+    player.vy = applyAxisMovement(
+      player.vy,
+      moveY,
+      PLAYER_CONFIG.noGravityAccel,
+      PLAYER_CONFIG.noGravityMaxSpeed,
+      PLAYER_CONFIG.noGravityFriction,
+      dt,
+    );
+
+    if (moveX !== 0) {
+      player.facing = moveX;
+    }
+
+    if (moveX !== 0 || moveY !== 0) {
+      player.movePenaltyTimer -= dt;
+      if (player.movePenaltyTimer <= 0) {
+        player.onMove();
+        player.movePenaltyTimer = PLAYER_CONFIG.movePenaltyInterval;
+      }
+    } else {
+      player.movePenaltyTimer = 0;
+    }
+
+    const collision = moveAndCollide(player, solids, dt);
+    player.onGround = collision.onGround;
+
+    if (wasOnGround && !player.onGround) {
+      player.enterAirState();
+    }
+    if (!wasOnGround && player.onGround) {
+      player.enterGroundState();
+    }
+    player.wasFalling = false;
+    return;
+  }
 
   const left = Input.isDown("left");
   const right = Input.isDown("right");
@@ -49,22 +152,32 @@ function updatePlayer(player, dt, solids) {
     moveDir = 1;
   }
 
-  if (moveDir !== 0) {
-    player.vx += moveDir * PLAYER_CONFIG.accel * dt;
-    player.facing = moveDir;
-  } else if (player.vx !== 0) {
-    const friction = PLAYER_CONFIG.friction * dt;
-    if (player.vx > 0) {
-      player.vx = Math.max(0, player.vx - friction);
-    } else {
-      player.vx = Math.min(0, player.vx + friction);
-    }
+  if (player.dashCooldown > 0) {
+    player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   }
 
-  player.vx = Math.max(
-    -PLAYER_CONFIG.maxSpeed,
-    Math.min(PLAYER_CONFIG.maxSpeed, player.vx),
-  );
+  if (allowDash && Input.justPressed("dash") && player.dashCooldown <= 0) {
+    player.dashTimer = PLAYER_CONFIG.dashDuration;
+    player.dashCooldown = PLAYER_CONFIG.dashCooldown;
+    player.onDash();
+  }
+
+  if (player.dashTimer > 0) {
+    player.dashTimer = Math.max(0, player.dashTimer - dt);
+    player.vx = player.facing * PLAYER_CONFIG.dashSpeed;
+  } else {
+    player.vx = applyAxisMovement(
+      player.vx,
+      moveDir,
+      PLAYER_CONFIG.accel,
+      PLAYER_CONFIG.maxSpeed,
+      PLAYER_CONFIG.friction,
+      dt,
+    );
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+    }
+  }
 
   if (Input.justPressed("jump")) {
     player.jumpBufferTimer = PLAYER_CONFIG.jumpBufferTime;
@@ -78,16 +191,28 @@ function updatePlayer(player, dt, solids) {
     player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
   }
 
-  if (
-    player.jumpBufferTimer > 0 &&
-    (player.onGround || player.coyoteTimer > 0)
-  ) {
-    player.vy = -PLAYER_CONFIG.jumpSpeed;
-    player.jumpBufferTimer = 0;
-    player.coyoteTimer = 0;
-    player.jumpHoldTime = 0;
-    player.isJumping = true;
-    player.onGround = false;
+  if (player.onGround) {
+    player.jumpCount = 0;
+  }
+
+  if (player.jumpBufferTimer > 0) {
+    const canGroundJump = player.onGround || player.coyoteTimer > 0;
+    const canAirJump =
+      allowDoubleJump && !player.onGround && player.jumpCount < 2;
+    if (canGroundJump || canAirJump) {
+      player.vy = -PLAYER_CONFIG.jumpSpeed;
+      player.jumpBufferTimer = 0;
+      player.coyoteTimer = 0;
+      player.jumpHoldTime = 0;
+      player.isJumping = true;
+      player.onGround = false;
+      player.jumpCount += 1;
+      if (canAirJump && !canGroundJump) {
+        player.onDoubleJump();
+      } else {
+        player.onJump();
+      }
+    }
   }
 
   const jumpHeld = Input.isDown("jump");
@@ -116,6 +241,11 @@ function updatePlayer(player, dt, solids) {
   const collision = moveAndCollide(player, solids, dt);
   player.onGround = collision.onGround;
 
+  if (player.dashTimer > 0 && collision.hitWall) {
+    player.dashTimer = 0;
+    player.vx = 0;
+  }
+
   if (player.onGround && player.jumpBufferTimer > 0) {
     player.vy = -PLAYER_CONFIG.jumpSpeed;
     player.jumpBufferTimer = 0;
@@ -123,12 +253,21 @@ function updatePlayer(player, dt, solids) {
     player.jumpHoldTime = 0;
     player.isJumping = true;
     player.onGround = false;
+    player.jumpCount = 1;
+    player.onJump();
   }
 
   if (player.onGround) {
     player.isJumping = false;
     player.jumpHoldTime = 0;
+    player.jumpCount = 0;
   }
+
+  const isFalling = player.vy > 0 && !player.onGround;
+  if (isFalling && !player.wasFalling) {
+    player.onFall();
+  }
+  player.wasFalling = isFalling;
 
   if (wasOnGround && !player.onGround) {
     player.enterAirState();

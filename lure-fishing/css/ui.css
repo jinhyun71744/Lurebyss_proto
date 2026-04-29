@@ -5,7 +5,7 @@ body {
   background: #194970;
   color: #e6e6e6;
 }
-ㅁ #game-container {
+#game-container {
   position: relative;
   width: 960px;
   height: 540px;
@@ -23,4 +23,183 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+#hud.is-interactive {
+  pointer-events: auto;
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  color: #e6e6e6;
+}
+
+.hud-lure {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.hud-lure__swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #7ec8ff;
+}
+
+.hud-lure__name {
+  font-weight: 600;
+}
+
+.hud-lure__swaps {
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.hud-detection {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 220px;
+  height: 14px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hud-detection__bar {
+  height: 100%;
+  width: 0%;
+  background: #6ad36a;
+  transition: width 0.08s linear;
+}
+
+.hud-detection__label {
+  position: absolute;
+  top: -18px;
+  right: 0;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.lure-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.lure-menu__panel {
+  position: relative;
+  width: 520px;
+  padding: 18px;
+  background: rgba(15, 20, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  color: #e6e6e6;
+}
+
+.lure-menu__title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.lure-menu__swaps {
+  font-size: 12px;
+  opacity: 0.8;
+  margin-bottom: 12px;
+}
+
+.lure-menu__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.lure-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lure-menu__item.is-selected {
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+}
+
+.lure-menu__item.is-equipped {
+  background: rgba(126, 200, 255, 0.15);
+}
+
+.lure-menu__item.is-locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lure-menu__swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #7ec8ff;
+}
+
+.lure-menu__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lure-menu__message {
+  height: 16px;
+  font-size: 12px;
+  color: #f2c94c;
+  margin-bottom: 6px;
+}
+
+.lure-menu__hint {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.lure-menu__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e6e6e6;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lure-menu__close:hover {
+  background: rgba(255, 255, 255, 0.18);
 }

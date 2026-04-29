@@ -2,12 +2,17 @@ import Input from "./core/input.js";
 import state from "./core/state.js";
 import { applyCamera, createCamera, updateCamera } from "./core/camera.js";
 import { createPlayer, renderPlayer, updatePlayer } from "./entities/player.js";
+import Detection from "./systems/detection.js";
+import Lure from "./systems/lure.js";
+import Hud from "./ui/hud.js";
+import LureMenu from "./ui/lureMenu.js";
 import {
   createStage,
   isGoalReached,
   renderStage,
 } from "./stages/stageLoader.js";
 import stages from "./data/stages.js";
+import lures from "./data/lures.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -21,19 +26,42 @@ let fps = 0;
 let lastAction = "";
 
 Input.init();
+Detection.init();
+Hud.init(document.getElementById("hud"));
+Lure.init(lures, { maxSwaps: 3 });
+LureMenu.init(document.getElementById("hud"));
 
 const stage = createStage(stages[0]);
 const player = createPlayer(stage.spawn.x, stage.spawn.y);
 const camera = createCamera(canvas.width, canvas.height);
 updateCamera(camera, player, stage);
 
+const addPenalty = (action) => {
+  const amount = Lure.getPenalty(action);
+  if (amount > 0) {
+    Detection.add(amount, action);
+  }
+};
+
+player.onJump = () => addPenalty("jump");
+player.onFall = () => addPenalty("fall");
+player.onDoubleJump = () => addPenalty("doubleJump");
+player.onDash = () => addPenalty("dash");
+player.onMove = () => addPenalty("move");
+player.enterGroundState = () => addPenalty("land");
+
+Hud.setLure(Lure.getHudData());
+
 function update(dt) {
   if (state.scene === "clear") {
     return;
   }
 
-  updatePlayer(player, dt, stage.solids);
+  updatePlayer(player, dt, stage.solids, Lure.getAbilityState());
   updateCamera(camera, player, stage);
+  Detection.tickDecay(dt);
+  Hud.setDetection(Detection.value);
+  Hud.setLure(Lure.getHudData());
 
   if (state.scene === "play" && isGoalReached(player, stage)) {
     state.scene = "clear";
@@ -87,7 +115,20 @@ function frame(now) {
     console.log("[input]", lastAction);
   }
 
-  if (Input.justPressed("pause") && state.scene !== "clear") {
+  if (
+    Input.justPressed("lureMenu") &&
+    state.scene === "play" &&
+    !state.paused
+  ) {
+    LureMenu.openMenu(Lure, state, Hud);
+  }
+
+  const menuHandled =
+    state.scene === "lureMenu"
+      ? LureMenu.update(fixedStep, Input, Lure, Hud, state)
+      : false;
+
+  if (!menuHandled && Input.justPressed("pause") && state.scene === "play") {
     state.paused = !state.paused;
   }
 
