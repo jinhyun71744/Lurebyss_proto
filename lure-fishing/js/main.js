@@ -2,7 +2,11 @@ import Input from "./core/input.js";
 import state from "./core/state.js";
 import { applyCamera, createCamera, updateCamera } from "./core/camera.js";
 import { createPlayer, renderPlayer, updatePlayer } from "./entities/player.js";
-import { createEnemies, renderEnemies, updateEnemies } from "./entities/enemies.js";
+import {
+  createEnemies,
+  renderEnemies,
+  updateEnemies,
+} from "./entities/enemies.js";
 import Detection from "./systems/detection.js";
 import Lure from "./systems/lure.js";
 import Checkpoint from "./systems/checkpoint.js";
@@ -16,6 +20,9 @@ import {
 import stages from "./data/stages.js";
 import enemies from "./data/enemies.js";
 import lures from "./data/lures.js";
+
+const bgImage = new Image();
+bgImage.src = "./assets/sprites/backgroundImage.png";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -101,6 +108,19 @@ function render(context) {
 
   context.save();
   applyCamera(context, camera);
+
+  if (bgImage.complete) {
+    // 1. 가로 세로 비율(Aspect Ratio) 계산
+    const aspectRatio = bgImage.height / bgImage.width;
+
+    // 2. 가로를 캔버스에 맞추고, 세로는 비율에 맞춰 계산
+    const targetWidth = canvas.width;
+    const targetHeight = canvas.width * aspectRatio;
+
+    // 3. 이미지 출력 (비율 유지)
+    context.drawImage(bgImage, 0, 0, targetWidth, targetHeight);
+  }
+
   renderStage(context, stage, camera);
   Checkpoint.render(context);
   renderEnemies(context, enemyList);
