@@ -51,8 +51,8 @@ body {
 }
 /* CSS 수정 */
 .hud-lure__swatch {
-  width: 24px; /* 이미지 크기에 맞게 조절 */
-  height: 24px;
+  width: 36px; /* 이미지 크기에 맞게 조절 */
+  height: 36px;
   object-fit: contain; /* 이미지가 찌그러지지 않게 설정 */
   border-radius: 4px;
 }
