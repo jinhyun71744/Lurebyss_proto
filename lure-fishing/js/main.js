@@ -1,5 +1,6 @@
 import Input from "./core/input.js";
 import state from "./core/state.js";
+import { createPlayer, renderPlayer, updatePlayer } from "./entities/player.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -14,13 +15,35 @@ let lastAction = "";
 
 Input.init();
 
+const testPlatform = {
+  x: Math.round((canvas.width - 520) / 2),
+  y: Math.round(canvas.height * 0.65),
+  w: 520,
+  h: 26,
+};
+
+const player = createPlayer(
+  Math.round(canvas.width / 2 - 12),
+  Math.round(testPlatform.y - 48),
+);
+
 function update(dt) {
-  void dt;
+  updatePlayer(player, dt, [testPlatform]);
 }
 
 function render(context) {
   context.fillStyle = "#000";
   context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.fillStyle = "#1f1f1f";
+  context.fillRect(
+    testPlatform.x,
+    testPlatform.y,
+    testPlatform.w,
+    testPlatform.h,
+  );
+
+  renderPlayer(player, context);
 
   const debug = Input.getDebugState();
   context.fillStyle = "#e6e6e6";
