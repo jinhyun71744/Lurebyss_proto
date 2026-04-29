@@ -68,6 +68,21 @@ function createStage(stageData) {
     };
   }
 
+  const checkpoints = Array.isArray(stageData.checkpoints)
+    ? stageData.checkpoints.map((point) => ({
+        x: point[0] * tileSize,
+        y: point[1] * tileSize,
+        w: tileSize,
+        h: tileSize,
+        active: false,
+        flash: 0,
+      }))
+    : [];
+
+  const enemySpawns = Array.isArray(stageData.enemies)
+    ? stageData.enemies.map((entry) => ({ ...entry }))
+    : [];
+
   return {
     id: stageData.id,
     biome: stageData.biome,
@@ -78,6 +93,8 @@ function createStage(stageData) {
     solids,
     spawn,
     goalRect,
+    checkpoints,
+    enemySpawns,
     worldWidth: width * tileSize,
     worldHeight: height * tileSize,
   };

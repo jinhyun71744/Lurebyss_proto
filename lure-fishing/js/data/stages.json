@@ -39,8 +39,13 @@
     ],
     "spawn": [13, 2],
     "goal": [14, 27],
-    "checkpoints": [],
-    "enemies": [],
+    "checkpoints": [[14, 9], [14, 18]],
+    "enemies": [
+      { "id": "fish_basic", "x": 8, "y": 14, "patrolRange": 5 },
+      { "id": "fish_basic", "x": 20, "y": 10, "patrolRange": 4 },
+      { "id": "fish_basic", "x": 6, "y": 22, "patrolRange": 3 },
+      { "id": "fish_basic", "x": 22, "y": 20, "patrolRange": 4 }
+    ],
     "items": [],
     "hazards": []
   }

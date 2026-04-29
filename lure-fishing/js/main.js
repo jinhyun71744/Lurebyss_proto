@@ -2,8 +2,10 @@ import Input from "./core/input.js";
 import state from "./core/state.js";
 import { applyCamera, createCamera, updateCamera } from "./core/camera.js";
 import { createPlayer, renderPlayer, updatePlayer } from "./entities/player.js";
+import { createEnemies, renderEnemies, updateEnemies } from "./entities/enemies.js";
 import Detection from "./systems/detection.js";
 import Lure from "./systems/lure.js";
+import Checkpoint from "./systems/checkpoint.js";
 import Hud from "./ui/hud.js";
 import LureMenu from "./ui/lureMenu.js";
 import {
@@ -12,6 +14,7 @@ import {
   renderStage,
 } from "./stages/stageLoader.js";
 import stages from "./data/stages.js";
+import enemies from "./data/enemies.js";
 import lures from "./data/lures.js";
 
 const canvas = document.getElementById("game");
@@ -33,8 +36,15 @@ LureMenu.init(document.getElementById("hud"));
 
 const stage = createStage(stages[0]);
 const player = createPlayer(stage.spawn.x, stage.spawn.y);
+const enemyList = createEnemies(enemies, stage.enemySpawns, stage.tileSize);
 const camera = createCamera(canvas.width, canvas.height);
 updateCamera(camera, player, stage);
+Checkpoint.init(stage);
+
+const deathState = {
+  timer: 0,
+  duration: 0.6,
+};
 
 const addPenalty = (action) => {
   const amount = Lure.getPenalty(action);
@@ -57,8 +67,24 @@ function update(dt) {
     return;
   }
 
+  if (deathState.timer > 0) {
+    deathState.timer = Math.max(0, deathState.timer - dt);
+    if (deathState.timer === 0) {
+      Checkpoint.respawn(player);
+      Detection.reset();
+      Lure.swapsLeft = Lure.maxSwaps;
+    }
+    return;
+  }
+
   updatePlayer(player, dt, stage.solids, Lure.getAbilityState());
   updateCamera(camera, player, stage);
+  Checkpoint.update(player, dt);
+  updateEnemies(enemyList, player, Detection.value, dt, () => {
+    if (deathState.timer <= 0 && state.scene === "play") {
+      deathState.timer = deathState.duration;
+    }
+  });
   Detection.tickDecay(dt);
   Hud.setDetection(Detection.value);
   Hud.setLure(Lure.getHudData());
@@ -76,8 +102,16 @@ function render(context) {
   context.save();
   applyCamera(context, camera);
   renderStage(context, stage, camera);
+  Checkpoint.render(context);
+  renderEnemies(context, enemyList);
   renderPlayer(player, context);
   context.restore();
+
+  if (deathState.timer > 0) {
+    const alpha = Math.min(0.75, deathState.timer / deathState.duration);
+    context.fillStyle = `rgba(120, 0, 0, ${alpha})`;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
   if (state.scene === "clear") {
     context.fillStyle = "rgba(0, 0, 0, 0.55)";
