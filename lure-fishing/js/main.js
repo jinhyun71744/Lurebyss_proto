@@ -1,6 +1,13 @@
 import Input from "./core/input.js";
 import state from "./core/state.js";
+import { applyCamera, createCamera, updateCamera } from "./core/camera.js";
 import { createPlayer, renderPlayer, updatePlayer } from "./entities/player.js";
+import {
+  createStage,
+  isGoalReached,
+  renderStage,
+} from "./stages/stageLoader.js";
+import stages from "./data/stages.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -15,39 +22,49 @@ let lastAction = "";
 
 Input.init();
 
-const testPlatform = {
-  x: Math.round((canvas.width - 520) / 2),
-  y: Math.round(canvas.height * 0.65),
-  w: 520,
-  h: 26,
-};
-
-const player = createPlayer(
-  Math.round(canvas.width / 2 - 12),
-  Math.round(testPlatform.y - 48),
-);
+const stage = createStage(stages[0]);
+const player = createPlayer(stage.spawn.x, stage.spawn.y);
+const camera = createCamera(canvas.width, canvas.height);
+updateCamera(camera, player, stage);
 
 function update(dt) {
-  updatePlayer(player, dt, [testPlatform]);
+  if (state.scene === "clear") {
+    return;
+  }
+
+  updatePlayer(player, dt, stage.solids);
+  updateCamera(camera, player, stage);
+
+  if (state.scene === "play" && isGoalReached(player, stage)) {
+    state.scene = "clear";
+    state.paused = true;
+  }
 }
 
 function render(context) {
-  context.fillStyle = "#000";
+  context.fillStyle = "#191970";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  context.fillStyle = "#1f1f1f";
-  context.fillRect(
-    testPlatform.x,
-    testPlatform.y,
-    testPlatform.w,
-    testPlatform.h,
-  );
-
+  context.save();
+  applyCamera(context, camera);
+  renderStage(context, stage, camera);
   renderPlayer(player, context);
+  context.restore();
+
+  if (state.scene === "clear") {
+    context.fillStyle = "rgba(0, 0, 0, 0.55)";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#f5d76e";
+    context.font = "28px monospace";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("STAGE CLEAR", canvas.width / 2, canvas.height / 2);
+  }
 
   const debug = Input.getDebugState();
   context.fillStyle = "#e6e6e6";
   context.font = "14px monospace";
+  context.textAlign = "left";
   context.textBaseline = "top";
 
   context.fillText(`FPS: ${fps.toFixed(1)}`, 8, 8);
@@ -70,7 +87,7 @@ function frame(now) {
     console.log("[input]", lastAction);
   }
 
-  if (Input.justPressed("pause")) {
+  if (Input.justPressed("pause") && state.scene !== "clear") {
     state.paused = !state.paused;
   }
 
