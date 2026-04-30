@@ -87,11 +87,28 @@ function update(dt) {
   updatePlayer(player, dt, stage.solids, Lure.getAbilityState());
   updateCamera(camera, player, stage);
   Checkpoint.update(player, dt);
-  updateEnemies(enemyList, player, Detection.value, dt, () => {
-    if (deathState.timer <= 0 && state.scene === "play") {
-      deathState.timer = deathState.duration;
-    }
-  });
+  updateEnemies(
+    enemyList,
+    player,
+    Detection.value,
+    dt,
+    (payload) => {
+      if (state.scene !== "play") {
+        return;
+      }
+      if (payload && payload.mode === "instakill") {
+        Checkpoint.respawn(player);
+        Detection.reset();
+        Lure.swapsLeft = Lure.maxSwaps;
+        deathState.timer = 0;
+        return;
+      }
+      if (deathState.timer <= 0) {
+        deathState.timer = deathState.duration;
+      }
+    },
+    Lure.current ? Lure.current.id : null,
+  );
   Detection.tickDecay(dt);
   Hud.setDetection(Detection.value);
   Hud.setLure(Lure.getHudData());

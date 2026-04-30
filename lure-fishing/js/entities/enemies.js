@@ -8,6 +8,10 @@ const DEFAULTS = {
 	detectionRadius: 220,
 	eyeColor: "#7ec8ff",
 	type: "normal",
+	reactLure: null,
+	reactLow: 30,
+	reactHigh: 95,
+	patrolAxis: "x",
 };
 
 function toWorld(value, tileSize) {
@@ -30,6 +34,21 @@ function createEnemy(def, spawn, tileSize) {
 		typeof spawn.patrolRange === "number"
 			? spawn.patrolRange
 			: DEFAULTS.patrolRangeTiles;
+	const patrolAxis = spawn.axis || spawn.patrolAxis || def.patrolAxis || DEFAULTS.patrolAxis;
+	const reactLure =
+		spawn.reactLure || def.reactLure || def.reactiveLure || DEFAULTS.reactLure;
+	const reactLow =
+		typeof spawn.reactLow === "number"
+			? spawn.reactLow
+			: typeof def.reactLow === "number"
+				? def.reactLow
+				: DEFAULTS.reactLow;
+	const reactHigh =
+		typeof spawn.reactHigh === "number"
+			? spawn.reactHigh
+			: typeof def.reactHigh === "number"
+				? def.reactHigh
+				: DEFAULTS.reactHigh;
 
 	return {
 		id: def.id,
@@ -50,7 +69,13 @@ function createEnemy(def, spawn, tileSize) {
 		originY: toWorld(tileY, tileSize),
 		patrolMin: toWorld(tileX, tileSize) - patrolRangeTiles * tileSize,
 		patrolMax: toWorld(tileX, tileSize) + patrolRangeTiles * tileSize,
+		patrolMinY: toWorld(tileY, tileSize) - patrolRangeTiles * tileSize,
+		patrolMaxY: toWorld(tileY, tileSize) + patrolRangeTiles * tileSize,
+		patrolAxis,
 		facing: 1,
+		reactLure,
+		reactLow,
+		reactHigh,
 	};
 }
 
@@ -67,7 +92,24 @@ function createEnemies(defs, spawns, tileSize) {
 		.filter(Boolean);
 }
 
-function updateEnemies(enemies, player, detectionValue, dt, onPlayerDeath) {
+function getThreshold(enemy, currentLureId) {
+	if (enemy.type !== "lure_reactive") {
+		return enemy.threshold;
+	}
+	if (enemy.reactLure && currentLureId === enemy.reactLure) {
+		return enemy.reactLow;
+	}
+	return enemy.reactHigh;
+}
+
+function updateEnemies(
+	enemies,
+	player,
+	detectionValue,
+	dt,
+	onPlayerDeath,
+	currentLureId,
+) {
 	const playerRect = { x: player.x, y: player.y, w: player.w, h: player.h };
 
 	enemies.forEach((enemy) => {
@@ -75,16 +117,38 @@ function updateEnemies(enemies, player, detectionValue, dt, onPlayerDeath) {
 		const dy = player.y + player.h * 0.5 - (enemy.y + enemy.h * 0.5);
 		const distSq = dx * dx + dy * dy;
 		const radiusSq = enemy.detectionRadius * enemy.detectionRadius;
+		const threshold = getThreshold(enemy, currentLureId);
 
-		if (detectionValue >= enemy.threshold && distSq <= radiusSq) {
-			enemy.state = "chase";
-		} else if (detectionValue < enemy.threshold - 10) {
-			enemy.state = "patrol";
+		if (enemy.type !== "crab" && enemy.type !== "patrol_fixed") {
+			if (detectionValue >= threshold && distSq <= radiusSq) {
+				enemy.state = "chase";
+			} else if (detectionValue < threshold - 10) {
+				enemy.state = "patrol";
+			}
 		}
 
 		if (enemy.state === "chase") {
 			enemy.vx = Math.sign(dx || enemy.facing) * enemy.chaseSpeed;
 			enemy.vy = Math.sign(dy) * enemy.chaseSpeed;
+		} else if (enemy.type === "patrol_fixed") {
+			if (enemy.patrolAxis === "y") {
+				if (enemy.y <= enemy.patrolMinY) {
+					enemy.vy = Math.abs(enemy.patrolSpeed);
+				} else if (enemy.y + enemy.h >= enemy.patrolMaxY) {
+					enemy.vy = -Math.abs(enemy.patrolSpeed);
+				}
+				enemy.vx = 0;
+			} else {
+				if (enemy.x <= enemy.patrolMin) {
+					enemy.vx = Math.abs(enemy.patrolSpeed);
+				} else if (enemy.x + enemy.w >= enemy.patrolMax) {
+					enemy.vx = -Math.abs(enemy.patrolSpeed);
+				}
+				enemy.vy = 0;
+			}
+		} else if (enemy.type === "crab") {
+			enemy.vx = 0;
+			enemy.vy = 0;
 		} else {
 			if (enemy.x <= enemy.patrolMin) {
 				enemy.vx = Math.abs(enemy.patrolSpeed);
@@ -109,15 +173,51 @@ function updateEnemies(enemies, player, detectionValue, dt, onPlayerDeath) {
 
 		const enemyRect = { x: enemy.x, y: enemy.y, w: enemy.w, h: enemy.h };
 		if (overlaps(playerRect, enemyRect)) {
-			onPlayerDeath();
+			const mode = enemy.type === "instakill" ? "instakill" : "kill";
+			onPlayerDeath({ mode, enemy });
 		}
 	});
 }
 
 function renderEnemies(context, enemies) {
 	enemies.forEach((enemy) => {
-		context.fillStyle = "#3a6ea5";
+		let bodyColor = "#3a6ea5";
+		if (enemy.type === "crab") {
+			bodyColor = "#c97a3d";
+		} else if (enemy.type === "patrol_fixed") {
+			bodyColor = "#6ad36a";
+		} else if (enemy.type === "instakill") {
+			bodyColor = "#d64242";
+		} else if (enemy.type === "lure_reactive") {
+			bodyColor = "#8b6bd9";
+		}
+
+		if (enemy.type === "instakill") {
+			context.fillStyle = "rgba(214, 66, 66, 0.35)";
+			context.beginPath();
+			context.arc(
+				Math.round(enemy.x + enemy.w * 0.5),
+				Math.round(enemy.y + enemy.h * 0.5),
+				Math.max(enemy.w, enemy.h),
+				0,
+				Math.PI * 2,
+			);
+			context.fill();
+		}
+
+		context.fillStyle = bodyColor;
 		context.fillRect(Math.round(enemy.x), Math.round(enemy.y), enemy.w, enemy.h);
+
+		if (enemy.type === "crab") {
+			context.fillStyle = "#9a5b2c";
+			context.fillRect(Math.round(enemy.x - 4), Math.round(enemy.y + 6), 4, 4);
+			context.fillRect(
+				Math.round(enemy.x + enemy.w),
+				Math.round(enemy.y + 6),
+				4,
+				4,
+			);
+		}
 
 		const eyeX = enemy.x + (enemy.facing >= 0 ? enemy.w - 6 : 4);
 		const eyeY = enemy.y + 4;
