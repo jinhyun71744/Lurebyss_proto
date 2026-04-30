@@ -65,6 +65,7 @@ function createPlayer(x, y) {
     dashCooldown: 0,
     movePenaltyTimer: 0,
     wasFalling: false,
+    hidden: false,
     onJump() {},
     onFall() {},
     onDoubleJump() {},

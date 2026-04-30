@@ -7,14 +7,19 @@ import {
   renderEnemies,
   updateEnemies,
 } from "./entities/enemies.js";
+import Items from "./entities/items.js";
 import Detection from "./systems/detection.js";
 import Lure from "./systems/lure.js";
 import Checkpoint from "./systems/checkpoint.js";
+import Codex from "./systems/codex.js";
 import Hud from "./ui/hud.js";
 import LureMenu from "./ui/lureMenu.js";
+import CodexUI from "./ui/codexUI.js";
+import Narrative from "./ui/narrative.js";
 import {
   createStage,
   isGoalReached,
+  hasTileInRect,
   renderStage,
 } from "./stages/stageLoader.js";
 import stages from "./data/stages.js";
@@ -40,6 +45,9 @@ Detection.init();
 Hud.init(document.getElementById("hud"));
 Lure.init(lures, { maxSwaps: 3 });
 LureMenu.init(document.getElementById("hud"));
+Narrative.init(document.getElementById("hud"));
+Codex.init({ onNewEntry: (message) => Narrative.toast(message) });
+CodexUI.init(document.getElementById("hud"), { enemies, lures });
 
 const stage = createStage(stages[0]);
 const player = createPlayer(stage.spawn.x, stage.spawn.y);
@@ -47,11 +55,15 @@ const enemyList = createEnemies(enemies, stage.enemySpawns, stage.tileSize);
 const camera = createCamera(canvas.width, canvas.height);
 updateCamera(camera, player, stage);
 Checkpoint.init(stage);
+Items.init(stage);
 
 const deathState = {
   timer: 0,
   duration: 0.6,
 };
+
+const metalPenaltyRate = 6;
+let lastLureId = Lure.current ? Lure.current.id : null;
 
 const addPenalty = (action) => {
   const amount = Lure.getPenalty(action);
@@ -69,6 +81,22 @@ player.enterGroundState = () => addPenalty("land");
 
 Hud.setLure(Lure.getHudData());
 
+function triggerDeath(mode) {
+  if (state.scene !== "play") {
+    return;
+  }
+  if (mode === "instakill") {
+    Checkpoint.respawn(player);
+    Detection.reset();
+    Lure.swapsLeft = Lure.maxSwaps;
+    deathState.timer = 0;
+    return;
+  }
+  if (deathState.timer <= 0) {
+    deathState.timer = deathState.duration;
+  }
+}
+
 function update(dt) {
   if (state.scene === "clear") {
     return;
@@ -84,34 +112,74 @@ function update(dt) {
     return;
   }
 
-  updatePlayer(player, dt, stage.solids, Lure.getAbilityState());
+  const abilityState = Lure.getAbilityState();
+
+  updatePlayer(player, dt, stage.solids, abilityState);
   updateCamera(camera, player, stage);
+  Items.update(player, Input);
   Checkpoint.update(player, dt);
+
+  if (player.hidden && (Math.abs(player.vx) > 5 || Math.abs(player.vy) > 5)) {
+    player.hidden = false;
+  }
+
+  const playerRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+  const inSeaweed = hasTileInRect(stage, playerRect, "~");
+  const inUrchin = hasTileInRect(stage, playerRect, "S");
+  const suppress = player.hidden || (inSeaweed && !abilityState.noGravity);
+  Detection.setSuppress(suppress);
+
+  if (inUrchin) {
+    triggerDeath("kill");
+  }
+
+  const detectionValue = player.hidden ? 0 : Detection.value;
   updateEnemies(
     enemyList,
     player,
-    Detection.value,
+    detectionValue,
     dt,
     (payload) => {
-      if (state.scene !== "play") {
-        return;
-      }
       if (payload && payload.mode === "instakill") {
-        Checkpoint.respawn(player);
-        Detection.reset();
-        Lure.swapsLeft = Lure.maxSwaps;
-        deathState.timer = 0;
+        triggerDeath("instakill");
         return;
       }
-      if (deathState.timer <= 0) {
-        deathState.timer = deathState.duration;
-      }
+      triggerDeath("kill");
     },
     Lure.current ? Lure.current.id : null,
+    stage,
   );
   Detection.tickDecay(dt);
+
+  if (stage.biome === "deepsea" && Lure.current && Lure.current.metal) {
+    Detection.add(metalPenaltyRate * dt, "metal");
+  }
+
   Hud.setDetection(Detection.value);
   Hud.setLure(Lure.getHudData());
+
+  if (Lure.current) {
+    Codex.registerLure(Lure.current.id);
+  }
+  if (lastLureId !== (Lure.current ? Lure.current.id : null)) {
+    if (stage.biome === "deepsea" && Lure.current && Lure.current.metal) {
+      Narrative.toast("Metal lure is loud here");
+    }
+    lastLureId = Lure.current ? Lure.current.id : null;
+  }
+
+  const viewRect = { x: camera.x, y: camera.y, w: camera.w, h: camera.h };
+  enemyList.forEach((enemy) => {
+    const enemyRect = { x: enemy.x, y: enemy.y, w: enemy.w, h: enemy.h };
+    if (
+      enemyRect.x < viewRect.x + viewRect.w &&
+      enemyRect.x + enemyRect.w > viewRect.x &&
+      enemyRect.y < viewRect.y + viewRect.h &&
+      enemyRect.y + enemyRect.h > viewRect.y
+    ) {
+      Codex.registerEnemy(enemy.id);
+    }
+  });
 
   if (state.scene === "play" && isGoalReached(player, stage)) {
     state.scene = "clear";
@@ -140,9 +208,29 @@ function render(context) {
 
   renderStage(context, stage, camera);
   Checkpoint.render(context);
+  Items.render(context);
   renderEnemies(context, enemyList);
   renderPlayer(player, context);
   context.restore();
+
+  if (stage.biome === "deepsea") {
+    const cx = player.x - camera.x + player.w * 0.5;
+    const cy = player.y - camera.y + player.h * 0.5;
+    const radius = 140;
+
+    context.save();
+    context.fillStyle = "rgba(0, 0, 0, 0.7)";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.globalCompositeOperation = "destination-out";
+    const glow = context.createRadialGradient(cx, cy, 20, cx, cy, radius);
+    glow.addColorStop(0, "rgba(0, 0, 0, 1)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(cx, cy, radius, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
 
   if (deathState.timer > 0) {
     const alpha = Math.min(0.75, deathState.timer / deathState.duration);
@@ -194,12 +282,28 @@ function frame(now) {
     LureMenu.openMenu(Lure, state, Hud);
   }
 
+  const shouldOpenCodex =
+    Input.justPressed("codex") && state.scene === "play" && !state.paused;
+  if (shouldOpenCodex) {
+    CodexUI.openCodex(Codex.getState(), state);
+  }
+
   const menuHandled =
     state.scene === "lureMenu"
       ? LureMenu.update(fixedStep, Input, Lure, Hud, state)
       : false;
 
-  if (!menuHandled && Input.justPressed("pause") && state.scene === "play") {
+  const codexHandled =
+    state.scene === "codex" && !shouldOpenCodex
+      ? CodexUI.update(Input, Codex.getState(), state)
+      : false;
+
+  if (
+    !menuHandled &&
+    !codexHandled &&
+    Input.justPressed("pause") &&
+    state.scene === "play"
+  ) {
     state.paused = !state.paused;
   }
 

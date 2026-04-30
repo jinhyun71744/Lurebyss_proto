@@ -1,5 +1,8 @@
 const TILE_SOLID = "#";
 const TILE_GOAL = "G";
+const TILE_SEAWEED = "~";
+const TILE_MUD = "M";
+const TILE_URCHIN = "S";
 
 function normalizeTiles(stageData) {
   const rawTiles = stageData.tiles || [];
@@ -83,6 +86,10 @@ function createStage(stageData) {
     ? stageData.enemies.map((entry) => ({ ...entry }))
     : [];
 
+  const itemSpawns = Array.isArray(stageData.items)
+    ? stageData.items.map((entry) => ({ ...entry }))
+    : [];
+
   return {
     id: stageData.id,
     biome: stageData.biome,
@@ -95,6 +102,7 @@ function createStage(stageData) {
     goalRect,
     checkpoints,
     enemySpawns,
+    itemSpawns,
     worldWidth: width * tileSize,
     worldHeight: height * tileSize,
   };
@@ -135,9 +143,49 @@ function renderStage(context, stage, camera) {
       } else if (tile === TILE_GOAL) {
         context.fillStyle = "#f5d76e";
         context.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
+      } else if (tile === TILE_SEAWEED) {
+        context.fillStyle = "#2f7a4a";
+        context.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
+      } else if (tile === TILE_MUD) {
+        context.fillStyle = "#6b4b3e";
+        context.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
+      } else if (tile === TILE_URCHIN) {
+        context.fillStyle = "#5b3d86";
+        context.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
       }
     }
   }
+}
+
+function getTileAt(stage, worldX, worldY) {
+  const col = Math.floor(worldX / stage.tileSize);
+  const row = Math.floor(worldY / stage.tileSize);
+  if (row < 0 || row >= stage.height || col < 0 || col >= stage.width) {
+    return null;
+  }
+  return stage.tiles[row][col];
+}
+
+function hasTileInRect(stage, rect, tileCode) {
+  const minCol = Math.max(0, Math.floor(rect.x / stage.tileSize));
+  const maxCol = Math.min(
+    stage.width - 1,
+    Math.floor((rect.x + rect.w - 1) / stage.tileSize),
+  );
+  const minRow = Math.max(0, Math.floor(rect.y / stage.tileSize));
+  const maxRow = Math.min(
+    stage.height - 1,
+    Math.floor((rect.y + rect.h - 1) / stage.tileSize),
+  );
+
+  for (let row = minRow; row <= maxRow; row += 1) {
+    for (let col = minCol; col <= maxCol; col += 1) {
+      if (stage.tiles[row][col] === tileCode) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function overlaps(a, b) {
@@ -154,4 +202,11 @@ function isGoalReached(player, stage) {
   return overlaps(playerRect, stage.goalRect);
 }
 
-export { createStage, loadStageData, renderStage, isGoalReached };
+export {
+  createStage,
+  loadStageData,
+  renderStage,
+  isGoalReached,
+  getTileAt,
+  hasTileInRect,
+};
