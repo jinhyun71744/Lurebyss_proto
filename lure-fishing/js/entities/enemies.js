@@ -1,4 +1,4 @@
-import { getTileAt, hasTileInRect } from "../stages/stageLoader.js";
+import { hasTileInRect } from "../stages/stageLoader.js";
 
 const DEFAULTS = {
   width: 28,
@@ -15,16 +15,41 @@ const DEFAULTS = {
   reactHigh: 95,
   patrolAxis: "x",
   stunDuration: 1.2,
+  detectionMax: 100,
+  detectionDecay: 6,
+  decayBoost: 2.4,
+  activityWindow: 0.35,
+  lureWeights: null,
+};
+
+const INDICATOR_COLORS = {
+  low: "#6ad36a",
+  mid: "#f2c94c",
+  high: "#f26b5b",
 };
 
 function toWorld(value, tileSize) {
   return value * tileSize;
 }
 
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
 function overlaps(a, b) {
   return (
     a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
   );
+}
+
+function getIndicatorColor(ratio) {
+  if (ratio >= 0.7) {
+    return INDICATOR_COLORS.high;
+  }
+  if (ratio >= 0.4) {
+    return INDICATOR_COLORS.mid;
+  }
+  return INDICATOR_COLORS.low;
 }
 
 function createEnemy(def, spawn, tileSize) {
@@ -50,6 +75,30 @@ function createEnemy(def, spawn, tileSize) {
     typeof spawn.reactHigh === "number"
       ? spawn.reactHigh
       : (def.reactHigh ?? DEFAULTS.reactHigh);
+
+  const detectionMax =
+    typeof spawn.detectionMax === "number"
+      ? spawn.detectionMax
+      : (def.detectionMax ?? DEFAULTS.detectionMax);
+
+  const detectionDecay =
+    typeof spawn.detectionDecay === "number"
+      ? spawn.detectionDecay
+      : (def.detectionDecay ?? DEFAULTS.detectionDecay);
+
+  const decayBoost =
+    typeof spawn.decayBoost === "number"
+      ? spawn.decayBoost
+      : (def.decayBoost ?? DEFAULTS.decayBoost);
+
+  const activityWindow =
+    typeof spawn.activityWindow === "number"
+      ? spawn.activityWindow
+      : (def.activityWindow ?? DEFAULTS.activityWindow);
+
+  const lureWeights =
+    spawn.lureWeights || def.lureWeights || DEFAULTS.lureWeights;
+  const normalizedLureWeights = lureWeights ? { ...lureWeights } : null;
 
   return {
     id: def.id,
@@ -84,6 +133,14 @@ function createEnemy(def, spawn, tileSize) {
     reactLow,
     reactHigh,
 
+    detection: 0,
+    detectionMax,
+    detectionDecay,
+    decayBoost,
+    activityWindow,
+    activityTimer: 0,
+    lureWeights: normalizedLureWeights,
+
     stunTimer: 0,
     stunDuration: def.stunDuration || DEFAULTS.stunDuration,
   };
@@ -114,7 +171,6 @@ function getThreshold(enemy, currentLureId) {
 function updateEnemies(
   enemies,
   player,
-  detectionValue,
   dt,
   onPlayerDeath,
   currentLureId,
@@ -125,16 +181,8 @@ function updateEnemies(
   enemies.forEach((enemy) => {
     const dx = player.x + player.w * 0.5 - (enemy.x + enemy.w * 0.5);
     const dy = player.y + player.h * 0.5 - (enemy.y + enemy.h * 0.5);
-
-    const inMud = stage
-      ? getTileAt(stage, enemy.x + enemy.w * 0.5, enemy.y + enemy.h * 0.5) ===
-        "M"
-      : false;
-
-    const radius = enemy.detectionRadius * (inMud ? 0.5 : 1);
-    const distSq = dx * dx + dy * dy;
-    const radiusSq = radius * radius;
     const threshold = getThreshold(enemy, currentLureId);
+    enemy.currentThreshold = threshold;
 
     if (stage) {
       const enemyRect = { x: enemy.x, y: enemy.y, w: enemy.w, h: enemy.h };
@@ -149,7 +197,9 @@ function updateEnemies(
       enemy.vy = 0;
     } else {
       if (enemy.type !== "crab" && enemy.type !== "patrol_fixed") {
-        if (detectionValue >= threshold && distSq <= radiusSq) {
+        const detectionValue =
+          typeof enemy.detection === "number" ? enemy.detection : 0;
+        if (detectionValue >= threshold) {
           enemy.state = "chase";
         } else if (detectionValue < threshold - 10) {
           enemy.state = "patrol";
@@ -203,7 +253,7 @@ function updateEnemies(
     }
 
     const enemyRect = { x: enemy.x, y: enemy.y, w: enemy.w, h: enemy.h };
-    if (overlaps(playerRect, enemyRect)) {
+    if (enemy.state === "chase" && overlaps(playerRect, enemyRect)) {
       const mode = enemy.type === "instakill" ? "instakill" : "kill";
       onPlayerDeath({ mode, enemy });
     }
@@ -258,6 +308,23 @@ function renderEnemies(context, enemies) {
     context.beginPath();
     context.arc(Math.round(eyeX), Math.round(eyeY), 3, 0, Math.PI * 2);
     context.fill();
+
+    const detectionValue =
+      typeof enemy.detection === "number" ? enemy.detection : 0;
+    const threshold =
+      typeof enemy.currentThreshold === "number"
+        ? enemy.currentThreshold
+        : enemy.threshold || DEFAULTS.threshold;
+    const ratio = threshold > 0 ? clamp(detectionValue / threshold, 0, 1) : 0;
+    const barWidth = Math.max(24, enemy.w + 6);
+    const barHeight = 4;
+    const barX = Math.round(enemy.x + enemy.w * 0.5 - barWidth * 0.5);
+    const barY = Math.round(enemy.y - 8);
+
+    context.fillStyle = "rgba(0, 0, 0, 0.45)";
+    context.fillRect(barX, barY, barWidth, barHeight);
+    context.fillStyle = getIndicatorColor(ratio);
+    context.fillRect(barX, barY, Math.round(barWidth * ratio), barHeight);
   });
 }
 

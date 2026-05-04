@@ -65,11 +65,33 @@ const deathState = {
 const metalPenaltyRate = 6;
 let lastLureId = null;
 
-const addPenalty = (action) => {
-  const amount = Lure.getPenalty(action);
-  if (amount > 0) {
-    Detection.add(amount, action);
+const getSuppressionState = (playerRect, abilityState) => {
+  if (!player || !stage) {
+    return false;
   }
+  const inSeaweed = hasTileInRect(stage, playerRect, "~");
+  return player.hidden || (inSeaweed && !abilityState.noGravity);
+};
+
+const emitDetectionPulse = (action, amount) => {
+  if (!player || !stage || !Array.isArray(enemyList)) {
+    return;
+  }
+  const lure = Lure.current;
+  if (!lure && typeof amount !== "number") {
+    return;
+  }
+  const abilityState = Lure.getAbilityState();
+  const playerRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+  const suppress = getSuppressionState(playerRect, abilityState);
+  Detection.pulse(enemyList, player, action, lure, stage, {
+    amount,
+    suppress,
+  });
+};
+
+const addPenalty = (action) => {
+  emitDetectionPulse(action);
 };
 
 function bindPlayerSignals(targetPlayer) {
@@ -119,15 +141,14 @@ function loadStageByIndex(index, options = {}) {
   player = createPlayer(stage.spawn.x, stage.spawn.y);
   bindPlayerSignals(player);
   enemyList = createEnemies(enemies, stage.enemySpawns, stage.tileSize);
+  if (options.resetDetection !== false) {
+    Detection.reset(enemyList);
+  }
   Checkpoint.init(stage);
   Items.init(stage);
   updateCamera(camera, player, stage);
 
   deathState.timer = 0;
-
-  if (options.resetDetection) {
-    Detection.reset();
-  }
 
   applyLureState(stageData, options.saveData);
 
@@ -137,7 +158,7 @@ function loadStageByIndex(index, options = {}) {
   }
 
   Hud.setLure(Lure.getHudData());
-  Hud.setDetection(Detection.value);
+  Hud.setDetection(Detection.getMax(enemyList));
   lastLureId = null;
 
   if (options.setPlayState !== false) {
@@ -239,7 +260,7 @@ function triggerDeath(mode) {
   }
   if (mode === "instakill") {
     Checkpoint.respawn(player);
-    Detection.reset();
+    Detection.reset(enemyList);
     resetSwapsForStage(stage);
     deathState.timer = 0;
     return;
@@ -258,7 +279,7 @@ function update(dt) {
     deathState.timer = Math.max(0, deathState.timer - dt);
     if (deathState.timer === 0) {
       Checkpoint.respawn(player);
-      Detection.reset();
+      Detection.reset(enemyList);
       resetSwapsForStage(stage);
     }
     return;
@@ -282,17 +303,21 @@ function update(dt) {
   const inSeaweed = hasTileInRect(stage, playerRect, "~");
   const inUrchin = hasTileInRect(stage, playerRect, "S");
   const suppress = player.hidden || (inSeaweed && !abilityState.noGravity);
-  Detection.setSuppress(suppress);
 
   if (inUrchin) {
     triggerDeath("kill");
   }
 
-  const detectionValue = player.hidden ? 0 : Detection.value;
+  if (stage.biome === "deepsea" && Lure.current && Lure.current.metal) {
+    Detection.pulse(enemyList, player, "metal", Lure.current, stage, {
+      amount: metalPenaltyRate * dt,
+      suppress,
+    });
+  }
+
   updateEnemies(
     enemyList,
     player,
-    detectionValue,
     dt,
     (payload) => {
       if (payload && payload.mode === "instakill") {
@@ -304,13 +329,9 @@ function update(dt) {
     Lure.current ? Lure.current.id : null,
     stage,
   );
-  Detection.tickDecay(dt);
+  Detection.tick(enemyList, dt, { suppress });
 
-  if (stage.biome === "deepsea" && Lure.current && Lure.current.metal) {
-    Detection.add(metalPenaltyRate * dt, "metal");
-  }
-
-  Hud.setDetection(Detection.value);
+  Hud.setDetection(Detection.getMax(enemyList));
   Hud.setLure(Lure.getHudData());
 
   if (Lure.current && lastLureId !== Lure.current.id) {

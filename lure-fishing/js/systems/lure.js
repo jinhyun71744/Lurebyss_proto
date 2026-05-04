@@ -12,7 +12,7 @@ const Lure = {
   data: [],
   inventory: [],
   current: null,
-  swapsLeft: 0,
+  swapsLeft: 3,
   maxSwaps: 3,
 
   init(lureData, options = {}) {

@@ -65,8 +65,8 @@ const Hud = {
     this.setLure({
       name: "Prototype Lure",
       color: "#7ec8ff",
-      swapsLeft: 0,
-      maxSwaps: 0,
+      swapsLeft: 3,
+      maxSwaps: 3,
     });
     this.setDetection(0);
   },
