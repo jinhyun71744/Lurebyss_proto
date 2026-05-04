@@ -5,6 +5,7 @@ const lures = [
     color: "#7ec8ff",
     penalty: { jump: 20 },
     icon: "./assets/sprites/Lure1.png",
+    flavor: "The line tightens upward.",
   },
   {
     id: "fall",
@@ -12,6 +13,7 @@ const lures = [
     color: "#b07eff",
     penalty: { fall: 15 },
     icon: "./assets/sprites/Lure2.png",
+    flavor: "Weight invites the drop.",
   },
   {
     id: "land",
@@ -19,6 +21,7 @@ const lures = [
     color: "#ffd27e",
     penalty: { land: 18 },
     icon: "./assets/sprites/Lure3.png",
+    flavor: "The impact echoes below.",
   },
   {
     id: "double",
@@ -27,6 +30,7 @@ const lures = [
     ability: "doubleJump",
     penalty: { doubleJump: 25 },
     icon: "./assets/sprites/Lure4.png",
+    flavor: "Two beats before the fall.",
   },
   {
     id: "dash",
@@ -35,6 +39,7 @@ const lures = [
     ability: "dash",
     penalty: { dash: 20 },
     icon: "./assets/sprites/Lure5.png",
+    flavor: "A sudden burst in the current.",
   },
   {
     id: "spoon",
@@ -43,6 +48,7 @@ const lures = [
     ability: "noGravity",
     penalty: { move: 2 },
     icon: "./assets/sprites/Lure6.png",
+    flavor: "It glides against gravity.",
   },
   {
     id: "moss",
@@ -50,6 +56,7 @@ const lures = [
     color: "#7fae62",
     penalty: { jump: 12, land: 10 },
     icon: "./assets/sprites/Lure7.png",
+    flavor: "Quiet, soft, and slow.",
   },
   {
     id: "metal",
@@ -58,6 +65,7 @@ const lures = [
     metal: true,
     penalty: { move: 3 },
     icon: "./assets/sprites/Lure8.png",
+    flavor: "It rings through the deep.",
   },
 ];
 

@@ -203,3 +203,134 @@ body {
 .lure-menu__close:hover {
   background: rgba(255, 255, 255, 0.18);
 }
+
+.narrative-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+.narrative-panel {
+  width: 640px;
+  max-width: 92%;
+  padding: 20px;
+  background: rgba(12, 16, 22, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  color: #e6e6e6;
+}
+
+.narrative-text {
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.narrative-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.narrative-hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.narrative-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.narrative-button {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 12px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.narrative-button.is-secondary {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+.title-panel {
+  width: 520px;
+  max-width: 90%;
+  padding: 22px;
+  background: rgba(12, 16, 22, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  text-align: center;
+}
+
+.title-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+
+.title-subtitle {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-bottom: 18px;
+}
+
+.title-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.title-button {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 12px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.title-button.is-primary {
+  background: rgba(126, 200, 255, 0.2);
+  border-color: rgba(126, 200, 255, 0.5);
+}
+
+.save-indicator {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.save-indicator.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}

@@ -2,6 +2,7 @@ const stages = [
   {
     id: "freshwater_01",
     biome: "freshwater",
+    forcedLure: "jump",
     tileSize: 32,
     width: 30,
     height: 30,

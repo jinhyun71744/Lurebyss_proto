@@ -1,6 +1,6 @@
 const state = {
-  scene: "play",
-  paused: false,
+  scene: "title",
+  paused: true,
 };
 
 export default state;

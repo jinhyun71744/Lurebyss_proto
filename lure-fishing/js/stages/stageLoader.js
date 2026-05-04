@@ -93,6 +93,7 @@ function createStage(stageData) {
   return {
     id: stageData.id,
     biome: stageData.biome,
+    forcedLure: stageData.forcedLure || null,
     tileSize,
     width,
     height,

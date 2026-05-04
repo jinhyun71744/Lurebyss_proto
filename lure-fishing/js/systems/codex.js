@@ -74,6 +74,24 @@ const Codex = {
 			lures: new Set(this.lures),
 		};
 	},
+
+	getSnapshot() {
+		return {
+			enemies: Array.from(this.enemies),
+			lures: Array.from(this.lures),
+		};
+	},
+
+	applyState(state) {
+		if (!state || typeof state !== "object") {
+			return;
+		}
+		const enemies = Array.isArray(state.enemies) ? state.enemies : [];
+		const lures = Array.isArray(state.lures) ? state.lures : [];
+		this.enemies = new Set(enemies);
+		this.lures = new Set(lures);
+		saveState(this);
+	},
 };
 
 export default Codex;

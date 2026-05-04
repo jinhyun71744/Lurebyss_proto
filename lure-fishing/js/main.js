@@ -12,6 +12,7 @@ import Detection from "./systems/detection.js";
 import Lure from "./systems/lure.js";
 import Checkpoint from "./systems/checkpoint.js";
 import Codex from "./systems/codex.js";
+import Save from "./systems/save.js";
 import Hud from "./ui/hud.js";
 import LureMenu from "./ui/lureMenu.js";
 import CodexUI from "./ui/codexUI.js";
@@ -48,14 +49,13 @@ LureMenu.init(document.getElementById("hud"));
 Narrative.init(document.getElementById("hud"));
 Codex.init({ onNewEntry: (message) => Narrative.toast(message) });
 CodexUI.init(document.getElementById("hud"), { enemies, lures });
-
-const stage = createStage(stages[0]);
-const player = createPlayer(stage.spawn.x, stage.spawn.y);
-const enemyList = createEnemies(enemies, stage.enemySpawns, stage.tileSize);
 const camera = createCamera(canvas.width, canvas.height);
-updateCamera(camera, player, stage);
-Checkpoint.init(stage);
-Items.init(stage);
+
+let stageIndex = 0;
+let stage = null;
+let player = null;
+let enemyList = [];
+let lastBiome = null;
 
 const deathState = {
   timer: 0,
@@ -63,7 +63,7 @@ const deathState = {
 };
 
 const metalPenaltyRate = 6;
-let lastLureId = Lure.current ? Lure.current.id : null;
+let lastLureId = null;
 
 const addPenalty = (action) => {
   const amount = Lure.getPenalty(action);
@@ -72,14 +72,166 @@ const addPenalty = (action) => {
   }
 };
 
-player.onJump = () => addPenalty("jump");
-player.onFall = () => addPenalty("fall");
-player.onDoubleJump = () => addPenalty("doubleJump");
-player.onDash = () => addPenalty("dash");
-player.onMove = () => addPenalty("move");
-player.enterGroundState = () => addPenalty("land");
+function bindPlayerSignals(targetPlayer) {
+  targetPlayer.onJump = () => addPenalty("jump");
+  targetPlayer.onFall = () => addPenalty("fall");
+  targetPlayer.onDoubleJump = () => addPenalty("doubleJump");
+  targetPlayer.onDash = () => addPenalty("dash");
+  targetPlayer.onMove = () => addPenalty("move");
+  targetPlayer.enterGroundState = () => addPenalty("land");
+}
 
-Hud.setLure(Lure.getHudData());
+function resetSwapsForStage(stageData) {
+  if (stageData && stageData.forcedLure) {
+    Lure.equip(stageData.forcedLure, { force: true });
+    Lure.swapsLeft = 0;
+    return;
+  }
+  Lure.swapsLeft = Lure.maxSwaps;
+}
+
+function applyLureState(stageData, saveData) {
+  if (stageData && stageData.forcedLure) {
+    Lure.equip(stageData.forcedLure, { force: true });
+    Lure.swapsLeft = 0;
+    return;
+  }
+
+  if (saveData && saveData.currentLure) {
+    Lure.equip(saveData.currentLure, { force: true });
+  }
+
+  if (saveData && typeof saveData.swapsLeft === "number") {
+    Lure.swapsLeft = Math.max(0, saveData.swapsLeft);
+  } else {
+    Lure.swapsLeft = Lure.maxSwaps;
+  }
+}
+
+function loadStageByIndex(index, options = {}) {
+  const stageData = stages[index];
+  if (!stageData) {
+    return false;
+  }
+
+  stageIndex = index;
+  stage = createStage(stageData);
+  player = createPlayer(stage.spawn.x, stage.spawn.y);
+  bindPlayerSignals(player);
+  enemyList = createEnemies(enemies, stage.enemySpawns, stage.tileSize);
+  Checkpoint.init(stage);
+  Items.init(stage);
+  updateCamera(camera, player, stage);
+
+  deathState.timer = 0;
+
+  if (options.resetDetection) {
+    Detection.reset();
+  }
+
+  applyLureState(stageData, options.saveData);
+
+  if (typeof options.checkpointIndex === "number") {
+    Checkpoint.setActiveIndex(options.checkpointIndex);
+    Checkpoint.respawn(player);
+  }
+
+  Hud.setLure(Lure.getHudData());
+  Hud.setDetection(Detection.value);
+  lastLureId = null;
+
+  if (options.setPlayState !== false) {
+    state.scene = "play";
+    state.paused = false;
+  }
+
+  const nextBiome = stage.biome;
+  if (options.showTransition && lastBiome && lastBiome !== nextBiome) {
+    Narrative.playBiomeTransition(stage.biome, state);
+  }
+  lastBiome = nextBiome;
+  return true;
+}
+
+function buildSavePayload() {
+  if (!stage) {
+    return null;
+  }
+  return {
+    stageId: stage.id,
+    checkpointIndex: Checkpoint.getActiveIndex(),
+    swapsLeft: Lure.swapsLeft,
+    currentLure: Lure.current ? Lure.current.id : null,
+    codex: Codex.getSnapshot(),
+  };
+}
+
+function saveGame() {
+  const payload = buildSavePayload();
+  if (!payload) {
+    return;
+  }
+  Save.write(payload);
+  Narrative.showSave();
+}
+
+function startNewGame() {
+  Save.clear();
+  lastBiome = null;
+  loadStageByIndex(0, { resetDetection: true, showTransition: false });
+  Narrative.playIntro(state);
+}
+
+function startFromSave(saveData) {
+  if (!saveData || typeof saveData !== "object") {
+    startNewGame();
+    return;
+  }
+  const index = stages.findIndex((entry) => entry.id === saveData.stageId);
+  if (index < 0) {
+    startNewGame();
+    return;
+  }
+  if (saveData.codex) {
+    Codex.applyState(saveData.codex);
+  }
+  loadStageByIndex(index, {
+    saveData,
+    checkpointIndex: saveData.checkpointIndex,
+    resetDetection: true,
+    showTransition: false,
+  });
+}
+
+function advanceStage() {
+  const nextIndex = stageIndex + 1;
+  if (nextIndex >= stages.length) {
+    state.scene = "play";
+    state.paused = false;
+    return;
+  }
+  loadStageByIndex(nextIndex, {
+    resetDetection: true,
+    showTransition: true,
+  });
+}
+
+const initialSave = Save.load();
+if (Save.has() && initialSave) {
+  loadStageByIndex(0, {
+    resetDetection: true,
+    showTransition: false,
+    setPlayState: false,
+  });
+  Narrative.showStartMenu({
+    canContinue: true,
+    onContinue: () => startFromSave(initialSave),
+    onNew: () => startNewGame(),
+    state,
+  });
+} else {
+  startNewGame();
+}
 
 function triggerDeath(mode) {
   if (state.scene !== "play") {
@@ -88,7 +240,7 @@ function triggerDeath(mode) {
   if (mode === "instakill") {
     Checkpoint.respawn(player);
     Detection.reset();
-    Lure.swapsLeft = Lure.maxSwaps;
+    resetSwapsForStage(stage);
     deathState.timer = 0;
     return;
   }
@@ -107,7 +259,7 @@ function update(dt) {
     if (deathState.timer === 0) {
       Checkpoint.respawn(player);
       Detection.reset();
-      Lure.swapsLeft = Lure.maxSwaps;
+      resetSwapsForStage(stage);
     }
     return;
   }
@@ -117,7 +269,10 @@ function update(dt) {
   updatePlayer(player, dt, stage.solids, abilityState);
   updateCamera(camera, player, stage);
   Items.update(player, Input);
-  Checkpoint.update(player, dt);
+  const activatedIndex = Checkpoint.update(player, dt);
+  if (activatedIndex !== null) {
+    saveGame();
+  }
 
   if (player.hidden && (Math.abs(player.vx) > 5 || Math.abs(player.vy) > 5)) {
     player.hidden = false;
@@ -158,14 +313,15 @@ function update(dt) {
   Hud.setDetection(Detection.value);
   Hud.setLure(Lure.getHudData());
 
-  if (Lure.current) {
-    Codex.registerLure(Lure.current.id);
-  }
-  if (lastLureId !== (Lure.current ? Lure.current.id : null)) {
-    if (stage.biome === "deepsea" && Lure.current && Lure.current.metal) {
+  if (Lure.current && lastLureId !== Lure.current.id) {
+    const isNew = Codex.registerLure(Lure.current.id);
+    if (isNew) {
+      Narrative.playPickupFlavor(Lure.current.id, Lure.current);
+    }
+    if (stage.biome === "deepsea" && Lure.current.metal) {
       Narrative.toast("Metal lure is loud here");
     }
-    lastLureId = Lure.current ? Lure.current.id : null;
+    lastLureId = Lure.current.id;
   }
 
   const viewRect = { x: camera.x, y: camera.y, w: camera.w, h: camera.h };
@@ -246,6 +402,13 @@ function render(context) {
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText("STAGE CLEAR", canvas.width / 2, canvas.height / 2);
+    context.fillStyle = "#e6e6e6";
+    context.font = "14px monospace";
+    context.fillText(
+      "Press Enter to continue",
+      canvas.width / 2,
+      canvas.height / 2 + 28,
+    );
   }
 
   const debug = Input.getDebugState();
@@ -274,6 +437,9 @@ function frame(now) {
     console.log("[input]", lastAction);
   }
 
+  const narrativeHandled =
+    state.scene === "narrative" ? Narrative.update(Input) : false;
+
   if (
     Input.justPressed("lureMenu") &&
     state.scene === "play" &&
@@ -298,9 +464,14 @@ function frame(now) {
       ? CodexUI.update(Input, Codex.getState(), state)
       : false;
 
+  if (state.scene === "clear" && Input.justPressed("confirm")) {
+    advanceStage();
+  }
+
   if (
     !menuHandled &&
     !codexHandled &&
+    !narrativeHandled &&
     Input.justPressed("pause") &&
     state.scene === "play"
   ) {

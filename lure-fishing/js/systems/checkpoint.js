@@ -23,6 +23,7 @@ const Checkpoint = {
 	},
 
 	update(player, dt) {
+		let activatedIndex = null;
 		const playerRect = { x: player.x, y: player.y, w: player.w, h: player.h };
 		this.checkpoints.forEach((cp, index) => {
 			if (cp.flash > 0) {
@@ -32,12 +33,38 @@ const Checkpoint = {
 				this.activeIndex = index;
 				cp.active = true;
 				cp.flash = 0.6;
+				activatedIndex = index;
 				this.checkpoints.forEach((other, otherIndex) => {
 					if (otherIndex !== index) {
 						other.active = false;
 					}
 				});
 			}
+		});
+		return activatedIndex;
+	},
+
+	getActiveIndex() {
+		return this.activeIndex;
+	},
+
+	setActiveIndex(index) {
+		if (!Array.isArray(this.checkpoints) || this.checkpoints.length === 0) {
+			this.activeIndex = -1;
+			return;
+		}
+		if (typeof index !== "number" || index < 0 || index >= this.checkpoints.length) {
+			this.activeIndex = -1;
+			this.checkpoints.forEach((cp) => {
+				cp.active = false;
+				cp.flash = 0;
+			});
+			return;
+		}
+		this.activeIndex = index;
+		this.checkpoints.forEach((cp, cpIndex) => {
+			cp.active = cpIndex === index;
+			cp.flash = 0;
 		});
 	},
 
