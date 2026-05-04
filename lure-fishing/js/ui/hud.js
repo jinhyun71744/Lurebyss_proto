@@ -69,6 +69,7 @@ const Hud = {
       maxSwaps: 3,
     });
     this.setDetection(0);
+    detection.style.display = "none";
   },
 
   setLure({ name, color, swapsLeft, maxSwaps, icon }) {

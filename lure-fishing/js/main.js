@@ -106,20 +106,16 @@ function bindPlayerSignals(targetPlayer) {
 function resetSwapsForStage(stageData) {
   if (stageData && stageData.forcedLure) {
     Lure.equip(stageData.forcedLure, { force: true });
-    Lure.swapsLeft = 0;
-    return;
   }
   Lure.swapsLeft = Lure.maxSwaps;
 }
 
 function applyLureState(stageData, saveData) {
-  if (stageData && stageData.forcedLure) {
-    Lure.equip(stageData.forcedLure, { force: true });
-    Lure.swapsLeft = 0;
-    return;
-  }
-
-  if (saveData && saveData.currentLure) {
+  const forcedLure =
+    stageData && stageData.forcedLure ? stageData.forcedLure : null;
+  if (forcedLure) {
+    Lure.equip(forcedLure, { force: true });
+  } else if (saveData && saveData.currentLure) {
     Lure.equip(saveData.currentLure, { force: true });
   }
 
